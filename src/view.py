@@ -19,11 +19,13 @@ MAPPING_COLUMNS = ['store_id', 'store_name', 'address', 'area_name', 'rpt_dist_n
 def period_options(defaults: Defaults) -> dict[str, tuple[date, date]]:
     """Offer fixed, reproducible periods bounded by the snapshot's complete end month."""
     end = defaults.end
-    quarter_start_month = ((end.month - 1) // 3) * 3 + 1
-    quarter_start = date(end.year, quarter_start_month, 1)
+    months_back = end.year * 12 + end.month - 1 - 2
+    three_month_start = date(months_back // 12, months_back % 12 + 1, 1)
+    three_month_label = (f'{three_month_start:%b}–{end:%b %Y}' if three_month_start.year == end.year
+                         else f'{three_month_start:%b %Y}–{end:%b %Y}')
     twelve_month_start = date(end.year - 1, end.month % 12 + 1, 1)
     return {
-        f'Most recent complete quarter ({quarter_start:%b}–{end:%b %Y})': (quarter_start, end),
+        f'Most recent 3 months ({three_month_label})': (three_month_start, end),
         f'Previous 12 months ({twelve_month_start:%b %Y}–{end:%b %Y})': (twelve_month_start, end),
         f'Full available period ({defaults.start:%b %Y}–{end:%b %Y})': (defaults.start, end),
     }
@@ -78,7 +80,8 @@ def select_controls(defaults: Defaults, area_summary: pd.DataFrame) -> tuple[lis
             except (UnicodeDecodeError, pd.errors.ParserError, ValueError) as error:
                 st.error(f'Mapping not used: {error}')
         st.subheader('Area comparison')
-        st.caption('All 21 Areas · raw combined reported offenses')
+        st.caption(f'All 21 Areas · raw combined reported offenses · '
+                   f'{defaults.start:%b %Y}–{defaults.end:%b %Y} (full period, not the selected period)')
         chart = alt.Chart(area_summary).mark_bar(color=GRAY, cornerRadiusEnd=2).encode(
             x=alt.X('combined_incidents:Q', title='Combined offenses', axis=alt.Axis(tickCount=3)),
             y=alt.Y('AREA NAME:N', sort=area_summary['AREA NAME'].tolist(), title=None,

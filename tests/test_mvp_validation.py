@@ -132,10 +132,9 @@ def test_period_options_end_on_snapshot_end():
     assert twelve == (date(2025, 8, 1), date(2026, 7, 31))
 
 
-@pytest.mark.xfail(strict=True, reason='CR-13: "Most recent complete quarter" currently covers July 2026 only')
 def test_most_recent_quarter_covers_three_months():
     periods = period_options(Defaults('Topanga', date(2025, 2, 1), date(2026, 7, 31)))
-    start, end = next(v for k, v in periods.items() if k.startswith('Most recent complete quarter'))
+    start, end = next(v for k, v in periods.items() if k.startswith('Most recent 3 months'))
     months = (end.year - start.year) * 12 + end.month - start.month + 1
     assert months == 3
 
