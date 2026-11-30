@@ -8,9 +8,9 @@ The CVS Evening Loss-Prevention Navigator is a decision-support app for asset pr
 
 ### 1.1 Users, situation, and decision
 
-Our primary users are CVS district and regional asset protection leaders. Their job is not simply to look at crime charts. They must identify emerging problems, coordinate with store and field leaders, assess loss-prevention priorities, and decide where security attention and resources are justified. CVS Health's District Asset Protection Leader job description specifically discusses using reporting tools to identify priorities, analyzing trends, coordinating outside security agencies, and balancing shrinkage and financial performance [1]. CVS's Asset Protection Coordinator description also emphasizes monitoring store activity and working with store leadership [2]. These responsibilities explain why our users need an understandable way to compare areas and investigate local conditions.
+Our intended users are CVS district and regional asset-protection leaders. CVS's current careers page lists Asset Protection Coordinator, District Asset Protection Leader, and Regional Asset Protection Manager as loss-prevention career paths; that supports the relevance of these role types, but it does **not** document CVS's current Los Angeles workflow, reports, approval rules, or guard policy [1].
 
-A regional leader might use the app to compare multiple LAPD areas before a planning meeting. A district leader might select Topanga and use its reporting-district ranking to decide which locations require follow-up with store managers. In both cases, the app supports prioritization; it does not make the final decision to assign a guard. That decision also needs verified CVS locations, store-level incident records, staffing and costs, and manager input.
+**Assumption to confirm with CVS stakeholders.** A regional leader may use a repeatable public-data comparison before a planning meeting, and a district leader may use a district shortlist to decide whom to contact for local follow-up. We do not have evidence that CVS currently does either. The app supports only that preliminary prioritization: it ranks LAPD reporting districts. It does not decide a guard assignment. A final store-level decision would require a verified CVS location/district match, store-level incident evidence, staffing and cost information, and manager input—inputs the app does not contain.
 
 ### 1.2 Features and design decisions
 
@@ -30,6 +30,16 @@ A regional leader might use the app to compare multiple LAPD areas before a plan
 
 **Evening focus and data caveats.** The app focuses on offenses occurring from 6 p.m. to midnight, matching the proposed evening-security decision. It identifies counts as charged offense rows rather than distinct reports and notes the excluded January 2025 reporting period. These qualifications matter because the underlying LAPD source changed reporting systems and NIBRS can represent multiple offenses for a single incident [3].
 
+### 1.3 What users can use today for the same decision
+
+The data overview identifies several public alternatives. We found no public evidence that CVS employees actually use any of them, so the “current workflow” language below is a comparison of **available tools**, not a claim about CVS practice. Likewise, “CVS incident reports” are the internal evidence a store-level decision would need, but their format, availability, and review process are an **assumption to confirm** with the team’s intended users.
+
+| Tool or practice | What it provides for the decision “which districts merit evening-loss-prevention investigation?” | What this app adds | Where the existing option is better | Who might benefit enough to switch, and why |
+| --- | --- | --- | --- | --- |
+| City of Los Angeles offenses portal: [LAPD NIBRS Offenses](https://data.lacity.org/d/k7nn-b2ep) | The underlying public records. The portal documents filtering, sorting, chart creation, and mapping as available platform functions [2]. A user can define a custom query, but must choose the fields, code definitions, time window, grouping, and presentation. | A fixed, visible definition: 23C + 120, occurrence time 18:00–23:59, a selected period, an Area comparison, ranked reporting districts, and a contextual CSV. | It is the authoritative source and is better for inspecting records, choosing another offense/time definition, or making a custom chart/map. | A regional or district leader who repeatedly needs this exact **district-triage** view could switch from manual portal filtering because the definitions and ranking are already applied. They should not switch for a different question. |
+| [Crosstown Crime Tracker, Safety Map, and Neighborhood Tracker](https://xtown.la/) | Crosstown publicly presents those three products [4]. Its neighborhood dashboard presents public-safety information by neighborhood, and Crosstown says it obtains crime data from law-enforcement agencies and open-data portals [5][6]. These tools are suited to neighborhood-oriented public context. | A reproducible LAPD **reporting-district** ranking restricted to the two stated NIBRS codes and the 18:00–23:59 window, plus an export carrying the selected definition. | Crosstown is better for a neighborhood-level public-safety view and its broader neighborhood context; its public materials do not establish that it provides this app’s CVS-specific decision inputs. | A regional leader comparing a repeatable evening shoplifting/robbery shortlist—not a neighborhood narrative—could prefer this app. A user wanting neighborhood context should keep Crosstown alongside it. |
+| **CVS incident reports and local review** — assumption to confirm | **Assumption:** internal incident reports, manager observations, store hours, guard coverage, loss, and costs may describe the particular CVS location and the operational decision. No public CVS source reviewed here verifies the report fields or that this is the present workflow. | District-level public-offense context and a consistent cross-Area starting list; it does not ingest CVS incidents unless a future, verified integration is supplied. | Internal evidence is better for deciding whether one CVS store receives coverage, because the app cannot attribute LAPD rows to a CVS store or estimate a guard’s effect. | A regional/district user may use the app *before* internal review to focus inquiries. A store manager should not switch away from internal evidence for a store-level request. |
+
 ### Live-app evidence: Topanga example
 
 The screenshot below is from the **publicly deployed app**, with **Topanga**, **July 1–September 30, 2026**, and **Combined offenses** selected. It shows the ranking table, bar chart, CSV download, and warning that no verified CVS store mapping is loaded. The screenshot is evidence of these visible features, not independent validation of the underlying offense dataset.
@@ -38,7 +48,7 @@ The screenshot below is from the **publicly deployed app**, with **Topanga**, **
 
 *Figure 1. Public Streamlit MVP, Topanga selection (captured November 6, 2026). Source: https://dso576-project-m1.streamlit.app/.*
 
-### 1.3 Alternatives considered and features deliberately excluded
+### 1.4 Alternatives considered and features deliberately excluded
 
 We could have shown the entire public dataset in a large table or built a more complex geographic dashboard. Instead, we prioritized filters, district rankings, and a chart that a manager can interpret quickly. A large raw-data view would require more analysis by the user before reaching a practical shortlist. A detailed map could be valuable later, but it might also imply more location precision than the current CVS mapping supports.
 
@@ -46,7 +56,7 @@ We also did not provide automatic recommendations for individual CVS stores or b
 
 These omissions are intentional design limits, not simply missing visuals. They keep the MVP aligned with what its data can actually establish.
 
-### 1.4 Overall design defense
+### 1.5 Overall design defense
 
 The design fits the user's workflow: choose the relevant area and period, see an interpretable district ranking, compare the offense categories, export a shortlist, and then verify local conditions before making a security decision. Its most important strength is the distinction between **district-level investigation priorities** and **store-level guard assignments**. The app provides a quicker starting point than manually filtering the LAPD dataset, while its warning makes clear where human judgment and internal CVS evidence are still necessary.
 
@@ -54,12 +64,18 @@ The design is not complete for every asset-protection decision. A future version
 
 ### Evidence and sources
 
-[1] CVS Health, *District Asset Protection Leader* (job description): https://cvshealth.wd1.myworkdayjobs.com/en-us/cvs_health_careers/job/district-asset-protection-leader--inland-empire-_r1037308
+[1] CVS Health, [In-Store Careers](https://jobs.cvshealth.com/us/en/in-store) (accessed November 29, 2026). This is used only to establish that CVS identifies the relevant loss-prevention role types; it is not evidence of a particular current workflow.
 
-[2] CVS Health, *Asset Protection Coordinator* (job description): https://cvshealth.wd1.myworkdayjobs.com/en-US/CVS_Health_Careers/job/Asset-Protection-Coordinator_R0936174
+[2] City of Los Angeles Open Data, [Quick-start videos: filters, charts, and maps](https://data.lacity.org/videos) (accessed November 29, 2026).
 
-[3] City of Los Angeles, *LAPD NIBRS Offenses Dataset*: https://data.lacity.org/d/k7nn-b2ep
+[3] City of Los Angeles, [LAPD NIBRS Offenses Dataset](https://data.lacity.org/d/k7nn-b2ep) (accessed November 29, 2026).
 
-[4] Team's public MVP: https://dso576-project-m1.streamlit.app/
+[4] Crosstown, [LA by the Numbers](https://xtown.la/) (accessed November 29, 2026).
+
+[5] Crosstown, [Our Data](https://xtown.la/our-data/) (accessed November 29, 2026).
+
+[6] Crosstown, [Downtown by the numbers](https://xtown.la/neighborhood-dashboard-downtown/) (accessed November 29, 2026; an example of its neighborhood dashboard).
+
+[7] Team's public MVP: https://dso576-project-m1.streamlit.app/
 
 *The screenshot documents one deployed Topanga view; it does not independently verify every selectable app state or establish which features were explicitly discussed and rejected during team planning. Confirm the latter with teammates before final submission.*
