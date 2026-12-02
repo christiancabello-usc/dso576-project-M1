@@ -17,7 +17,7 @@ MAPPING_COLUMNS = ['store_id', 'store_name', 'address', 'area_name', 'rpt_dist_n
 
 
 def period_options(defaults: Defaults) -> dict[str, tuple[date, date]]:
-    """Offer fixed, reproducible periods bounded by the snapshot's complete end month."""
+    """Offer fixed, reproducible periods bounded by the snapshot's complete end month. Note: the 3-month window may cover fewer months depending on the start date."""
     end = defaults.end
     months_back = end.year * 12 + end.month - 1 - 2
     three_month_start = date(months_back // 12, months_back % 12 + 1, 1)
@@ -25,7 +25,7 @@ def period_options(defaults: Defaults) -> dict[str, tuple[date, date]]:
                          else f'{three_month_start:%b %Y}–{end:%b %Y}')
     twelve_month_start = date(end.year - 1, end.month % 12 + 1, 1)
     return {
-        f'Most recent 3 months ({three_month_label})': (three_month_start, end),
+        f'Most recent period ({three_month_label})': (three_month_start, end),
         f'Previous 12 months ({twelve_month_start:%b %Y}–{end:%b %Y})': (twelve_month_start, end),
         f'Full available period ({defaults.start:%b %Y}–{end:%b %Y})': (defaults.start, end),
     }
