@@ -80,15 +80,14 @@ def select_controls(defaults: Defaults, area_summary: pd.DataFrame) -> tuple[lis
             except (UnicodeDecodeError, pd.errors.ParserError, ValueError) as error:
                 st.error(f'Mapping not used: {error}')
         st.subheader('Area comparison')
-        st.caption(f'All 21 Areas · raw combined reported offenses · '
-                   f'{defaults.start:%b %Y}–{defaults.end:%b %Y} (full period, not the selected period)')
+        st.caption(f"⚠️ Note: This chart shows the **full period** ({defaults.start:%b %Y}–{defaults.end:%b %Y}), regardless of the time you selected above. All 21 Areas · raw combined offenses.")
         chart = alt.Chart(area_summary).mark_bar(color=GRAY, cornerRadiusEnd=2).encode(
             x=alt.X('combined_incidents:Q', title='Combined offenses', axis=alt.Axis(tickCount=3)),
-            y=alt.Y('AREA NAME:N', sort=area_summary['AREA NAME'].tolist(), title=None,
+            y=alt.Y('AREA Name:N', sort=area_summary['AREA NAME'].tolist(), title=None,
                     axis=alt.Axis(labelOverlap=False, labelFontSize=10)),
             color=alt.condition(alt.FieldOneOfPredicate(field='AREA NAME', oneOf=selected), alt.value(RED), alt.value(GRAY)),
             tooltip=[alt.Tooltip('AREA NAME:N', title='LAPD Area'),
-                     alt.Tooltip('shoplifting_incidents:Q', title='Shoplifting offenses'),
+                     alt.Tooltip('shoplifting_incidents:Q', title='Shoplifting Incidents'),
                      alt.Tooltip('robbery_incidents:Q', title='Robbery offenses'),
                      alt.Tooltip('combined_incidents:Q', title='Combined offenses')]
         ).properties(height=430).configure_view(strokeWidth=0)
