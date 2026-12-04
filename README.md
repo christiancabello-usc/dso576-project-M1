@@ -10,6 +10,10 @@ This is an independent USC student project. It is not a CVS Health product, and 
 
 The deployed app uses the code and processed data snapshot committed to this repository.
 
+## Demo video
+
+<https://youtu.be/sybNOHxvhNM>
+
 ## What the app does
 
 - Lets a user select one or more LAPD Areas and one of three reproducible occurrence-date periods.
