@@ -17,7 +17,9 @@ MAPPING_COLUMNS = ['store_id', 'store_name', 'address', 'area_name', 'rpt_dist_n
 
 
 def period_options(defaults: Defaults) -> dict[str, tuple[date, date]]:
-    """Offer fixed, reproducible periods bounded by the snapshot's complete end month. Note: the 3-month window may cover fewer months depending on the start date."""
+    """Offer fixed, reproducible periods bounded by the snapshot's complete end month.
+
+    The first option always covers the last three complete calendar months."""
     end = defaults.end
     months_back = end.year * 12 + end.month - 1 - 2
     three_month_start = date(months_back // 12, months_back % 12 + 1, 1)
@@ -25,7 +27,7 @@ def period_options(defaults: Defaults) -> dict[str, tuple[date, date]]:
                          else f'{three_month_start:%b %Y}–{end:%b %Y}')
     twelve_month_start = date(end.year - 1, end.month % 12 + 1, 1)
     return {
-        f'Most recent period ({three_month_label})': (three_month_start, end),
+        f'Most recent 3 months ({three_month_label})': (three_month_start, end),
         f'Previous 12 months ({twelve_month_start:%b %Y}–{end:%b %Y})': (twelve_month_start, end),
         f'Full available period ({defaults.start:%b %Y}–{end:%b %Y})': (defaults.start, end),
     }
@@ -40,8 +42,11 @@ def read_store_mapping(uploaded) -> pd.DataFrame | None:
         raise ValueError(f'Store mapping is missing columns: {", ".join(sorted(missing))}')
     mapping = mapping[MAPPING_COLUMNS].copy()
     mapping['area_name'] = mapping['area_name'].map(normalize_area_name).astype('string')
-    mapping['rpt_dist_no'] = mapping['rpt_dist_no'].str.strip().str.zfill(4)
-    return mapping.dropna(subset=['area_name', 'rpt_dist_no'])
+    # Spreadsheets often save 161 as 161.0; keep the digits only, then pad to LAPD's four digits.
+    mapping['rpt_dist_no'] = (mapping['rpt_dist_no'].str.strip()
+                              .str.replace(r'\.0+$', '', regex=True).str.zfill(4))
+    # Rows with a blank Area or district are kept, so the status table can report them.
+    return mapping
 
 
 def select_controls(defaults: Defaults, area_summary: pd.DataFrame) -> tuple[list[str], str, date, date, pd.DataFrame | None]:
@@ -53,7 +58,8 @@ def select_controls(defaults: Defaults, area_summary: pd.DataFrame) -> tuple[lis
     .block-container {padding-top:3.5rem;padding-bottom:1rem;}
     </style>''', unsafe_allow_html=True)
     with st.sidebar:
-        st.markdown('**CVS HEALTH** · LOS ANGELES')
+        st.markdown('**For CVS loss-prevention staff** · Los Angeles')
+        st.caption('Independent USC student project using public LAPD data; not a CVS Health product.')
         st.header('Evening allocation')
         options = sorted(area_summary['AREA NAME'].tolist())
         selected = st.multiselect('LAPD Areas', options, default=[defaults.default_area],
@@ -75,12 +81,17 @@ def select_controls(defaults: Defaults, area_summary: pd.DataFrame) -> tuple[lis
         else:
             try:
                 mapping = read_store_mapping(uploaded)
-                unmatched = (~mapping['area_name'].isin(AREAS)).sum()
-                st.success(f'{len(mapping):,} mapped CVS stores loaded, {unmatched:,} unmatched.')
+                st.success(f'{len(mapping):,} store rows read. The table "Mapped store status" '
+                           'shows which of them match an LAPD Area and district.')
             except (UnicodeDecodeError, pd.errors.ParserError, ValueError) as error:
-                st.error(f'Mapping not used: {error}')
+                mapping = None
+                st.error(f'Mapping not used: {error}. Upload a UTF-8 CSV with the columns '
+                         f'{", ".join(MAPPING_COLUMNS)} (see templates/cvs_store_mapping_template.csv).')
+            if mapping is not None and mapping.empty:
+                st.error('Mapping not used: the file has column names but no store rows.')
+                mapping = None
         st.subheader('Area comparison')
-        st.caption(f"⚠️ Note: This chart shows the **full period** ({defaults.start:%b %Y}–{defaults.end:%b %Y}), regardless of the time you selected above. All 21 Areas · raw combined offenses.")
+        st.caption(f"⚠️ This chart covers the full period {defaults.start:%b %Y}–{defaults.end:%b %Y}, not the selected period. All 21 Areas · raw combined offenses.")
         
         # Fixed R3.2: Changed 'AREA Name' to 'AREA NAME' and title=None to 'LAPD Area'
         chart = alt.Chart(area_summary).mark_bar(color=GRAY, cornerRadiusEnd=2).encode(
@@ -89,7 +100,7 @@ def select_controls(defaults: Defaults, area_summary: pd.DataFrame) -> tuple[lis
                     axis=alt.Axis(labelOverlap=False, labelFontSize=10)),
             color=alt.condition(alt.FieldOneOfPredicate(field='AREA NAME', oneOf=selected), alt.value(RED), alt.value(GRAY)),
             tooltip=[alt.Tooltip('AREA NAME:N', title='LAPD Area'),
-                     alt.Tooltip('shoplifting_incidents:Q', title='Shoplifting Incidents'),
+                     alt.Tooltip('shoplifting_incidents:Q', title='Shoplifting offenses'),
                      alt.Tooltip('robbery_incidents:Q', title='Robbery offenses'),
                      alt.Tooltip('combined_incidents:Q', title='Combined offenses')]
         ).properties(height=430).configure_view(strokeWidth=0)
@@ -113,6 +124,49 @@ def attach_candidate_stores(ranked: pd.DataFrame, mapping: pd.DataFrame | None) 
     )
 
 
+def store_status(mapping: pd.DataFrame, full_ranking: pd.DataFrame, selected_areas: list[str],
+                 known_districts: set[tuple[str, str]]) -> pd.DataFrame:
+    """Say, for every uploaded store row, whether and where its district appears in the ranking."""
+    ranks = {(row['AREA NAME'], row['RPT Dist No']): (int(row['rank']), int(row['combined_incidents']))
+             for _, row in full_ranking.iterrows()}
+    total = len(full_ranking)
+
+    def status(row) -> tuple[str, object]:
+        area, district = row['area_name'], row['rpt_dist_no']
+        if pd.isna(area) or pd.isna(district):
+            return 'Not matched: Area or district is blank', pd.NA
+        if area not in AREAS:
+            return f'Not matched: "{area}" is not an LAPD Area name', pd.NA
+        if (area, district) not in known_districts:
+            return f'Not matched: no district {district} in {area} in the LAPD data', pd.NA
+        if area not in selected_areas:
+            return f'{area} is not selected', pd.NA
+        if (area, district) not in ranks:
+            return 'No evening shoplifting or robbery in this period', pd.NA
+        rank, _ = ranks[(area, district)]
+        if rank <= 10:
+            return f'In the top 10 shown (rank {rank})', rank
+        return f'Rank {rank} of {total}: outside the top 10 shown', rank
+
+    result = mapping[['store_id', 'store_name', 'area_name', 'rpt_dist_no']].copy()
+    pairs = result.apply(status, axis=1, result_type='expand')
+    result['Status'], result['rank'] = pairs[0], pairs[1]
+    result['combined_incidents'] = [ranks.get((a, d), (None, pd.NA))[1] if str(s).startswith(('In the', 'Rank')) else pd.NA
+                                    for a, d, s in zip(result['area_name'], result['rpt_dist_no'], result['Status'])]
+    return result
+
+
+def tie_at_cutoff(ranked: pd.DataFrame, measure: str) -> list[str]:
+    """Districts ranked below 5 whose counts equal rank 5's under the chosen measure."""
+    if len(ranked) < 6:
+        return []
+    keys = RANKING_MEASURES[measure]
+    fifth = ranked.iloc[4][keys]
+    tied = ranked.iloc[5:]
+    tied = tied[(tied[keys] == fifth.values).all(axis=1)]
+    return tied['RPT Dist No'].tolist()
+
+
 def export_ranked_table(ranked: pd.DataFrame, selected_areas: list[str], start: date, end: date, measure: str) -> bytes:
     exported = ranked.copy()
     for key, value in {
@@ -128,7 +182,7 @@ def export_ranked_table(ranked: pd.DataFrame, selected_areas: list[str], start: 
 
 def render_results(ranked: pd.DataFrame, area_summary: pd.DataFrame, selected_areas: list[str],
                    start: date, end: date, measure: str, metadata: dict,
-                   mapping: pd.DataFrame | None) -> None:
+                   mapping: pd.DataFrame | None, stores: pd.DataFrame | None = None) -> None:
     st.title('Evening Loss-Prevention Navigator')
     selected_summary = area_summary.loc[area_summary['AREA NAME'].isin(selected_areas)]
     if len(selected_areas) == 1:
@@ -145,27 +199,38 @@ def render_results(ranked: pd.DataFrame, area_summary: pd.DataFrame, selected_ar
     metric_columns[1].metric('Robbery offenses', int(selected_summary['robbery_incidents'].sum()))
     metric_columns[2].metric('Combined offenses', int(selected_summary['combined_incidents'].sum()))
 
-    # Fixed R2: Move the unmatched store warning here so it renders on the main screen
-    if mapping is not None and not ranked.empty:
-        ranked_keys = set(zip(ranked['AREA NAME'], ranked['RPT Dist No']))
-        unmatched_count = sum(1 for _, row in mapping.iterrows() if (row['area_name'], row['rpt_dist_no']) not in ranked_keys)
-        if unmatched_count > 0:
-            st.warning(f"⚠️ Note: {unmatched_count} out of {len(mapping)} mapped stores could not be matched to a top-10 district (check spelling or if the district is outside the top 10). They do not appear in the table.")
+    # R2: every uploaded store row gets a status, also when its district is outside the top 10
+    if stores is not None:
+        not_matched = int(stores['Status'].str.startswith('Not matched').sum())
+        outside = int(stores['Status'].str.startswith('Rank').sum())
+        if not_matched:
+            st.warning(f'{not_matched} of {len(stores)} store rows could not be matched to an LAPD Area and district. '
+                       'Check the Area name and district number in "Mapped store status" below.')
+        if outside:
+            st.info(f'{outside} of {len(stores)} mapped stores are in districts outside the top 10 shown; '
+                    'their ranks are in "Mapped store status" below.')
 
     if mapping is None:
         st.warning('No verified CVS store mapping is loaded. Raw Area totals are not store-level risk or offenses per CVS store, and no individual store recommendation can be made.')
     else:
-        store_counts = mapping.groupby('area_name')['store_id'].nunique().rename('mapped_CVS_stores')
+        matched = mapping if stores is None else mapping[~stores['Status'].str.startswith('Not matched').to_numpy()]
+        store_counts = matched.groupby('area_name')['store_id'].nunique().rename('mapped_CVS_stores')
         exposure = selected_summary.join(store_counts, on='AREA NAME').fillna({'mapped_CVS_stores': 0})
         exposure['offenses_per_mapped_CVS_store'] = exposure['combined_incidents'].div(exposure['mapped_CVS_stores'].replace(0, pd.NA))
         st.dataframe(exposure[['AREA NAME', 'combined_incidents', 'mapped_CVS_stores', 'offenses_per_mapped_CVS_store']],
                      hide_index=True, width='stretch',
-                     column_config={'combined_incidents': 'Raw combined offenses', 'mapped_CVS_stores': 'Mapped CVS stores',
+                     column_config={'AREA NAME': 'LAPD Area', 'combined_incidents': 'Raw combined offenses', 'mapped_CVS_stores': 'Mapped CVS stores',
                                     'offenses_per_mapped_CVS_store': st.column_config.NumberColumn('Offenses per mapped CVS store', format='%.2f')})
     top_count = 10
     st.markdown(f'**Red marks districts ranked in the top five with at least five combined offenses** · ordered by **{measure.lower()}**. Counts are charged offense rows, not distinct reports. '
                 'Districts with fewer than five combined offenses are labeled "Limited evidence". '
                 'The five-offense threshold is a practical display rule, not a statistically validated risk threshold.')
+    tied = tie_at_cutoff(ranked, measure)
+    if tied:
+        fifth = ranked.iloc[4]['RPT Dist No']
+        st.info(f'Tie at rank 5: district{"s" if len(tied) > 1 else ""} {", ".join(tied)} '
+                f'{"have" if len(tied) > 1 else "has"} the same counts as district {fifth} under {measure.lower()}. '
+                f'{fifth} is listed fifth only because equal counts are ordered by district number; treat them as tied.')
     displayed = ranked.assign(Evidence=ranked['combined_incidents'].map(lambda count: 'Limited evidence' if count < 5 else ''))
     left, right = st.columns([1.15, 1], gap='large')
     with left:
@@ -208,6 +273,13 @@ def render_results(ranked: pd.DataFrame, area_summary: pd.DataFrame, selected_ar
             ).properties(height=350).configure_view(strokeWidth=0)
             st.altair_chart(chart, width='stretch')
         st.caption(CAPTION)
+    if stores is not None:
+        st.markdown('**Mapped store status**')
+        st.dataframe(stores, hide_index=True, width='stretch',
+                     column_config={'store_id': 'Store ID', 'store_name': 'Store', 'area_name': 'LAPD Area (as uploaded)',
+                                    'rpt_dist_no': 'LAPD reporting district',
+                                    'rank': st.column_config.NumberColumn('Rank', format='%d'),
+                                    'combined_incidents': st.column_config.NumberColumn('Combined offenses', format='%d')})
     quality = metadata['quality']
     st.caption(f"Source: LAPD NIBRS · downloaded {metadata['download_date']} · {quality['input_rows']:,} unique charged-offense rows · {quality['distinct_AREA']} Areas")
     with st.expander('Methodology & data quality'):

@@ -5,7 +5,7 @@ from src.data import load_prepared
 from src.setup import load_defaults
 from src.filter import filter_offenses
 from src.rank import summarize_areas, rank_districts
-from src.view import attach_candidate_stores, select_controls, render_results
+from src.view import attach_candidate_stores, select_controls, render_results, store_status
 
 ROOT = Path(__file__).resolve().parent
 
@@ -25,11 +25,16 @@ def main():
         st.stop()
     areas = area_summary(offenses, start, end)
     combined = len(selected) > 1
-    districts = rank_districts(filter_offenses(offenses, selected, start, end),
-                               k=10, measure=measure,
+    filtered = filter_offenses(offenses, selected, start, end)
+    districts = rank_districts(filtered, k=10, measure=measure,
                                include_area=combined or mapping is not None)
+    stores = None
+    if mapping is not None:
+        everyone = rank_districts(filtered, k=max(len(filtered), 1), measure=measure, include_area=True)
+        known = set(zip(offenses['AREA NAME'], offenses['RPT Dist No']))
+        stores = store_status(mapping, everyone, selected, known)
     render_results(attach_candidate_stores(districts, mapping), areas, selected, start, end,
-                   measure, metadata, mapping)
+                   measure, metadata, mapping, stores)
 
 if __name__ == '__main__':
     main()
