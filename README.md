@@ -5,7 +5,8 @@ The Regional Loss Prevention Manager at CVS Health in Los Angeles must decide ea
 
 ## Live App Link
 **You can access the live app here:** 
-https://cvs-loss-prevention-app-team1.streamlit.app/
+**Live App: Evening Loss Prevention Navigator**
+https://dso576-project-m1.streamlit.app/
 
 ## Demo Video
 **Watch our demo walkthrough here:**
