@@ -5,7 +5,7 @@ from src.data import load_prepared
 from src.setup import load_defaults
 from src.filter import filter_offenses
 from src.rank import summarize_areas, rank_districts
-from src.view import attach_candidate_stores, select_controls, render_results, store_status
+from src.view import attach_candidate_stores, select_controls, render_results
 
 ROOT = Path(__file__).resolve().parent
 
