@@ -83,7 +83,7 @@ def select_controls(defaults: Defaults, area_summary: pd.DataFrame) -> tuple[lis
         st.caption(f"⚠️ Note: This chart shows the **full period** ({defaults.start:%b %Y}–{defaults.end:%b %Y}), regardless of the time you selected above. All 21 Areas · raw combined offenses.")
         chart = alt.Chart(area_summary).mark_bar(color=GRAY, cornerRadiusEnd=2).encode(
             x=alt.X('combined_incidents:Q', title='Combined offenses', axis=alt.Axis(tickCount=3)),
-            y=alt.Y('AREA Name:N', sort=area_summary['AREA NAME'].tolist(), title=None,
+            y=alt.Y('AREA NAME:N', sort=area_summary['AREA NAME'].tolist(), title='LAPD Area',
                     axis=alt.Axis(labelOverlap=False, labelFontSize=10)),
             color=alt.condition(alt.FieldOneOfPredicate(field='AREA NAME', oneOf=selected), alt.value(RED), alt.value(GRAY)),
             tooltip=[alt.Tooltip('AREA NAME:N', title='LAPD Area'),
