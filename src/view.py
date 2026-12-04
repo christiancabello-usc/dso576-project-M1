@@ -81,6 +81,8 @@ def select_controls(defaults: Defaults, area_summary: pd.DataFrame) -> tuple[lis
                 st.error(f'Mapping not used: {error}')
         st.subheader('Area comparison')
         st.caption(f"⚠️ Note: This chart shows the **full period** ({defaults.start:%b %Y}–{defaults.end:%b %Y}), regardless of the time you selected above. All 21 Areas · raw combined offenses.")
+        
+        # Fixed R3.2: Changed 'AREA Name' to 'AREA NAME' and title=None to 'LAPD Area'
         chart = alt.Chart(area_summary).mark_bar(color=GRAY, cornerRadiusEnd=2).encode(
             x=alt.X('combined_incidents:Q', title='Combined offenses', axis=alt.Axis(tickCount=3)),
             y=alt.Y('AREA NAME:N', sort=area_summary['AREA NAME'].tolist(), title='LAPD Area',
@@ -100,18 +102,6 @@ def attach_candidate_stores(ranked: pd.DataFrame, mapping: pd.DataFrame | None) 
     if mapping is None or ranked.empty:
         return ranked
         
-    # R2: Check for unmatched stores before merging
-    ranked_keys = set(zip(ranked['AREA NAME'], ranked['RPT Dist No']))
-    unmatched_count = 0
-    if not mapping.empty:
-        for _, row in mapping.iterrows():
-            if (row['area_name'], row['rpt_dist_no']) not in ranked_keys:
-                unmatched_count += 1
-                
-    if unmatched_count > 0:
-        import streamlit as st
-        st.warning(f"⚠️ Note: {unmatched_count} out of {len(mapping)} mapped stores could not be matched to a top-10 district (check spelling or if the district is outside the top 10). They do not appear in the table.")
-
     candidates = mapping.groupby(['area_name', 'rpt_dist_no'], dropna=False).agg(
         candidate_store_count=('store_id', 'nunique'),
         candidate_stores=('store_name', lambda names: '; '.join(names.dropna().astype(str).unique()))
@@ -121,6 +111,7 @@ def attach_candidate_stores(ranked: pd.DataFrame, mapping: pd.DataFrame | None) 
         candidate_store_count=lambda rows: rows['candidate_store_count'].fillna(0).astype(int),
         candidate_stores=lambda rows: rows['candidate_stores'].fillna('No verified CVS store mapped')
     )
+
 
 def export_ranked_table(ranked: pd.DataFrame, selected_areas: list[str], start: date, end: date, measure: str) -> bytes:
     exported = ranked.copy()
@@ -148,10 +139,19 @@ def render_results(ranked: pd.DataFrame, area_summary: pd.DataFrame, selected_ar
         scope = f'Combined ranking · {", ".join(selected_areas)}'
     st.subheader(f'{scope} · district priorities')
     st.caption(f'{start:%b %d, %Y} – {end:%b %d, %Y} · Occurrence date · Shoplifting 23C + robbery 120')
+    
     metric_columns = st.columns(3)
     metric_columns[0].metric('Shoplifting offenses', int(selected_summary['shoplifting_incidents'].sum()))
     metric_columns[1].metric('Robbery offenses', int(selected_summary['robbery_incidents'].sum()))
     metric_columns[2].metric('Combined offenses', int(selected_summary['combined_incidents'].sum()))
+
+    # Fixed R2: Move the unmatched store warning here so it renders on the main screen
+    if mapping is not None and not ranked.empty:
+        ranked_keys = set(zip(ranked['AREA NAME'], ranked['RPT Dist No']))
+        unmatched_count = sum(1 for _, row in mapping.iterrows() if (row['area_name'], row['rpt_dist_no']) not in ranked_keys)
+        if unmatched_count > 0:
+            st.warning(f"⚠️ Note: {unmatched_count} out of {len(mapping)} mapped stores could not be matched to a top-10 district (check spelling or if the district is outside the top 10). They do not appear in the table.")
+
     if mapping is None:
         st.warning('No verified CVS store mapping is loaded. Raw Area totals are not store-level risk or offenses per CVS store, and no individual store recommendation can be made.')
     else:
