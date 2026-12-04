@@ -45,7 +45,7 @@ def read_store_mapping(uploaded) -> pd.DataFrame | None:
 
 
 def select_controls(defaults: Defaults, area_summary: pd.DataFrame) -> tuple[list[str], str, date, date, pd.DataFrame | None]:
-    st.set_page_config(page_title='CVS | Evening Loss Prevention', page_icon='🔴', layout='wide')
+    st.set_page_config(page_title='Evening Loss Prevention', page_icon='🔴', layout='wide')
     st.markdown('''<style>
     .stApp {background-color:#fafafa;} h1 {letter-spacing:-.035em;}
     [data-testid="stSidebar"] {background-color:#f1f2f4;}
