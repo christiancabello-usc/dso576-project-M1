@@ -1,25 +1,49 @@
 # Evening Loss-Prevention Navigator
 
-## What the app is for
-A loss-prevention manager responsible for CVS stores in Los Angeles must decide where extra evening security attention (18:00–24:00) is most needed. This app ranks LAPD reporting districts by the evening shoplifting and robbery offenses reported in them, so the manager can shortlist the districts to investigate first. It is an independent USC student project built on public LAPD data; it is not a CVS Health product, and a district rank is not a store-level risk score.
+A Streamlit decision-support app for prioritizing Los Angeles LAPD reporting districts for additional evening loss-prevention attention. It ranks reported **shoplifting** and **robbery** offense rows from public LAPD NIBRS data for the 18:00–23:59 window.
+
+This is an independent USC student project. It is not a CVS Health product, and its rankings are not store-level risk scores or recommendations to deploy security at a particular store.
 
 ## Live app
-**https://dso576-project-m1.streamlit.app/**
 
-The live app opens without signing in and runs the code and data in this repository.
+<https://dso576-project-m1.streamlit.app/>
 
-## Demo video
-`demo.mp4`, in the root folder of this repository (about 5 minutes, recorded on the live app above).
+The deployed app uses the code and processed data snapshot committed to this repository.
 
-## Data the app uses
-- **Source:** LAPD NIBRS Offenses, City of Los Angeles open data portal: https://data.lacity.org/d/k7nn-b2ep (downloaded 2026-09-08; 471,285 offense rows; 143,447,698 bytes).
-- **What the app reads:** `data/processed/offenses.parquet` (35,798 rows) and `data/processed/metadata.json`, both committed to this repository. They keep only shoplifting (NIBRS code 23C) and robbery (code 120) rows and the columns the app needs. No download is needed to run the app or the tests.
-- **Period shown:** offenses that occurred from 1 Feb 2025 to 31 Jul 2026, between 18:00 and 23:59. January 2025 is left out because of LAPD's reporting break that month.
-- **Counts are charged offense rows** (one police report can hold more than one offense), not distinct reports, CVS incidents or actual crime.
-- To rebuild the processed file from the publisher's file (optional, about 143 MB download): `uv run python scripts/prepare_data.py --refresh`.
+## What the app does
 
-## How to run the app (from a fresh clone)
-You need Git and [uv](https://docs.astral.sh/uv/getting-started/installation/) (macOS: `curl -LsSf https://astral.sh/uv/install.sh | sh`; Windows PowerShell: `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`). uv installs the right Python version and every package for you.
+- Lets a user select one or more LAPD Areas and one of three reproducible occurrence-date periods.
+- Ranks the top 10 reporting districts by one of three measures: combined offenses, robbery first, or weighted priority (one robbery = three points).
+- Shows full-period area totals, a ranked table, a chart, and a CSV download of the displayed shortlist.
+- Optionally accepts a verified CVS store-to-district mapping. With a mapping, it shows matched-store counts, offenses per mapped store, and the status/rank of every uploaded store row.
+
+The available periods are bounded by the configured complete end month (currently July 2026): May–July 2026, August 2025–July 2026, and the full available period of February 2025–July 2026.
+
+## Data and methodology
+
+| Item | Current value |
+| --- | --- |
+| Source | [LAPD NIBRS Offenses, City of Los Angeles](https://data.lacity.org/d/k7nn-b2ep) |
+| Source snapshot downloaded | 2026-09-08 |
+| Committed app snapshot | `data/processed/offenses.parquet` (35,798 rows) |
+| Full source size | 471,285 unique charged-offense rows; 143,447,698 bytes |
+| Included offense codes | Shoplifting `23C`; robbery `120` |
+| Time window | Occurrence time from 18:00 through 23:59, local Los Angeles time |
+| Full-period occurrence dates | 2025-02-01 through 2026-07-31 |
+
+Important interpretation notes:
+
+- Counts are charged offense rows. They are not unique police reports, actual crime, CVS incidents, loss amounts, or a causal estimate of security effectiveness.
+- January 2025 is excluded because of a LAPD reporting break.
+- The configured end month is checked against prior monthly reporting volume. July 2026 passed that check, but results may still change as LAPD data are revised or late reports arrive.
+- The app excludes records with missing or invalid occurrence dates or times. It does not impute missing values.
+- When more than one Area is selected, the ranking is one combined cross-Area shortlist. Ties use documented offense-count tie breakers, then area/district identifiers.
+
+## Run locally
+
+### With uv (recommended)
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then from a terminal:
 
 ```bash
 git clone https://github.com/christiancabello-usc/dso576-project-M1.git
@@ -28,31 +52,87 @@ uv sync
 uv run streamlit run app.py
 ```
 
-The app opens at http://localhost:8501 (Topanga, most recent 3 months, combined offenses). Stop it with Ctrl+C.
+Open <http://localhost:8501>. Stop the server with `Ctrl+C`.
 
-Without uv (Python 3.11 or later):
+### With Python and pip
+
+Python 3.11 or newer is required.
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
+source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
 streamlit run app.py
 ```
 
-## How to run the tests
-From the repository folder:
+The processed snapshot is committed, so starting the app and running the tests do not require a data download.
+
+## Use a store mapping
+
+Store-level features are disabled until a verified UTF-8 CSV is uploaded in the sidebar. Start with [`templates/cvs_store_mapping_template.csv`](templates/cvs_store_mapping_template.csv). The CSV must have these exact headers:
+
+```csv
+store_id,store_name,address,area_name,rpt_dist_no
+```
+
+`area_name` must be an LAPD Area name (the app accepts normal spacing/capitalization and `North Hollywood`), and `rpt_dist_no` is normalized to four digits. Blank, invalid, unmatched, unselected, zero-offense, and outside-top-10 rows remain visible in **Mapped store status** so mapping issues are not silently hidden. The included [`templates/rita_store_example.csv`](templates/rita_store_example.csv) is a fictional example, not a real store list.
+
+Without a mapping, the app deliberately does not recommend individual stores or calculate offenses per CVS store.
+
+## Tests
+
+Run the complete test suite from the repository root:
 
 ```bash
 uv run pytest
 ```
 
-(Without uv, with the virtual environment above active: `python -m pytest`.) All tests should pass; they read the committed data file and need no download.
+Or, with the virtual environment above active:
 
-## Independent check of the main results
-`verify_main_results.py` recomputes the main results from the publisher's original file without using the app's code. Part 3 of `validation.pdf` says where to get that file, gives the command and shows the output.
+```bash
+python -m pytest
+```
 
-## Files handed in
-- `README.md` (this file)
-- `validation.pdf`: design, cases, results, and tests and hardening
-- `response-letter.pdf`: our answer to each item of the MVP feedback
-- `demo.mp4`: the demo video
+Tests use the committed processed snapshot and need no network connection.
+
+## Refresh the public-data snapshot
+
+Refreshing is optional. It downloads the current public source (roughly 143 MB), validates it, creates the compact Parquet snapshot and metadata, and prints a configuration check:
+
+```bash
+uv run python scripts/prepare_data.py --refresh
+```
+
+To prepare from a CSV already on disk instead of downloading:
+
+```bash
+uv run python scripts/prepare_data.py --source /path/to/lapd_nibrs_offenses.csv
+```
+
+After a refresh, review the printed end-month completeness check. If needed, update `configs/default.toml` so `start`, `end`, and `default_area` reflect the reviewed snapshot; then run the tests. Raw downloads are intentionally ignored by Git, while `data/processed/offenses.parquet` and `data/processed/metadata.json` are the versioned app inputs.
+
+## Independently verify the main results
+
+`verify_main_results.py` recomputes the principal checks directly from the original LAPD CSV and does not import the application modules. Pass the path to that original CSV:
+
+```bash
+uv run python verify_main_results.py /path/to/lapd_nibrs_offenses.csv
+```
+
+It prints the source hash, row counts, and check results for the opening view and the named validation cases. See [`validation.pdf`](validation.pdf) for the full validation record.
+
+## Repository guide
+
+- `app.py` — Streamlit entry point.
+- `src/` — loading, filtering, ranking, defaults, and UI code.
+- `configs/default.toml` — current default Area and full-period dates.
+- `data/processed/` — committed compact snapshot and source/quality metadata.
+- `scripts/prepare_data.py` — source download, validation, and snapshot builder.
+- `templates/` — store-mapping template and fictional example.
+- `tests/` — automated tests.
+- `screenshots/final/` — captured validation examples.
+- `validation.pdf` — design, case evidence, test results, and hardening record.
+
+## Additional project material
+
+The numbered design notes, team case notes, and validation markdown files document the project’s development and review history. They are supporting course materials rather than required runtime inputs.
