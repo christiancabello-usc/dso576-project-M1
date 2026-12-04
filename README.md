@@ -136,7 +136,11 @@ It prints the source hash, row counts, and check results for the opening view an
 - `tests/` — automated tests.
 - `screenshots/final/` — captured validation examples.
 - `validation.pdf` — design, case evidence, test results, and hardening record.
+- `response-letter.pdf` — numbered responses to MVP feedback.
+- `demo.mp4` — final app demonstration video.
+- `docs/` — supporting design, data, case, development, and archived-validation material.
+- `submission/` — the prepared Brightspace submission ZIP.
 
 ## Additional project material
 
-The numbered design notes, team case notes, and validation markdown files document the project’s development and review history. They are supporting course materials rather than required runtime inputs.
+The files in `docs/` document the project’s development and review history. They are supporting course materials rather than required runtime inputs.

@@ -56,4 +56,4 @@ Both files re-open cleanly with a plain read in pandas, with no parse errors and
 - `Time OCC`, `AREA` and `RPT Dist No` are read as integers, which strips the leading zeros. Reporting district `0101` becomes `101` and area `01` becomes `1`. Read these three columns as text.
 - `Vict Age` is read as a decimal number because it is blank on many rows. That is harmless, but the blanks are meaningful and are explained in the data overview.
 
-Full column meanings, coverage, quirks and the list of what the data does not contain are in `../data_overview_lapd-nibrs.md`.
+Full column meanings, coverage, quirks and the list of what the data does not contain are in [`../docs/data/data_overview_lapd-nibrs.md`](../docs/data/data_overview_lapd-nibrs.md).
