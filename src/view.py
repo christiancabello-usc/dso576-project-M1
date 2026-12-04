@@ -72,6 +72,8 @@ def select_controls(defaults: Defaults, area_summary: pd.DataFrame) -> tuple[lis
         measure = st.selectbox('Ranking measure', list(RANKING_MEASURES),
                                help='Weighted ranking counts each robbery as three offense points.')
         st.caption(f'Occurrence dates: {start:%b %d, %Y} – {end:%b %d, %Y}')
+        st.caption(f'{defaults.end:%B %Y} may be about 2–3% low: by the data download, earlier months had '
+                   f'97–98% of their evening offenses reported within the same time.')
         st.subheader('CVS store mapping')
         uploaded = st.file_uploader('Optional verified store mapping (CSV)', type='csv',
                                     help='Columns: store_id, store_name, address, area_name, rpt_dist_no.')
